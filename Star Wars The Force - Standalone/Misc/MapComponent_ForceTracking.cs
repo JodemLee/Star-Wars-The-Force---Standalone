@@ -52,7 +52,7 @@ namespace TheForce_Standalone
 
         public void CleanupInvalidLinks()
         {
-            // Remove destroyed pawns from all links
+
             foreach (var kvp in linkedObjects.ToList())
             {
                 kvp.Value.RemoveAll(p => p == null || p.Destroyed);

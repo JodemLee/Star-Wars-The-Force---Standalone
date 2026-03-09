@@ -26,7 +26,7 @@ namespace TheForce_Standalone.Darkside.SithSorcery.Alchemy
 
         private void TryExtractHediff(Pawn target)
         {
-            // Get all extractable hediffs from the target
+
             var extractableHediffs = target.health.hediffSet.hediffs
                 .Where(h => h.Visible && h.def != null && !h.def.countsAsAddedPartOrImplant)
                 .ToList();
@@ -37,14 +37,12 @@ namespace TheForce_Standalone.Darkside.SithSorcery.Alchemy
                 return;
             }
 
-            // If only one hediff, extract it automatically
             if (extractableHediffs.Count == 1)
             {
                 ExtractSpecificHediff(target, extractableHediffs[0]);
             }
             else
             {
-                // If multiple hediffs, show float menu options
                 Find.WindowStack.Add(new FloatMenu(GetHediffSelectionOptions(target, extractableHediffs).ToList()));
             }
         }

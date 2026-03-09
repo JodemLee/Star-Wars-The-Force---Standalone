@@ -14,7 +14,6 @@ namespace TheForce_Standalone.Telekinesis
         {
             get
             {
-                // If droppableItems is null or empty, use defaults
                 if (Props.droppableItems == null || Props.droppableItems.Count == 0)
                 {
                     return new List<DropConfig>

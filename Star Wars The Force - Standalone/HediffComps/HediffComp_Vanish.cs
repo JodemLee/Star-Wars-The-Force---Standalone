@@ -35,8 +35,7 @@ namespace TheForce_Standalone.HediffComps
             if (Props.vanish)
             {
                 parent.pawn.equipment.DestroyAllEquipment(DestroyMode.Vanish);
-                parent.pawn.Destroy();
-                Find.WorldPawns.RemovePawn(parent.pawn);
+                parent.pawn.Corpse?.Destroy();
             }
         }
 

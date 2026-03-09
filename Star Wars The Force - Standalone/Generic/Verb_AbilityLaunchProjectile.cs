@@ -1,12 +1,6 @@
 ﻿using RimWorld;
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using Verse;
-using Verse.Sound;
+using Verse.AI;
 
 namespace TheForce_Standalone.Generic
 {
@@ -49,24 +43,34 @@ namespace TheForce_Standalone.Generic
 
             if (useBurstLogic)
             {
-                // Burst fire logic
                 shotsFiredThisBurst++;
+                foreach (CompAbilityEffect effect in Ability.EffectComps)
+                {
+                    effect.Apply(Ability.verb.CurrentTarget, Ability.verb.CurrentDestination);
+                }
                 if (shotFired && shotsFiredThisBurst >= ShotsPerBurst)
                 {
                     int cooldownTicks = Ability.def.cooldownTicksRange.RandomInRange;
                     Ability.StartCooldown(cooldownTicks);
                     shotsFiredThisBurst = 0;
+                    CasterPawn.jobs.EndCurrentJob(JobCondition.Succeeded, true);
                 }
+
             }
             else
             {
-                // Single shot logic - same as Verb_AbilityShoot
                 if (shotFired)
                 {
+                    foreach (CompAbilityEffect effect in Ability.EffectComps)
+                    {
+                        effect.Apply(Ability.verb.CurrentTarget, Ability.verb.CurrentDestination);
+                    }
                     int cooldownTicks = Ability.def.cooldownTicksRange.RandomInRange;
                     Ability.StartCooldown(cooldownTicks);
+                    CasterPawn.jobs.EndCurrentJob(JobCondition.Succeeded, true);
                 }
             }
+            
 
             return shotFired;
         }

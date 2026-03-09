@@ -47,6 +47,7 @@ namespace TheForce_Standalone
             size = new Vector2(320f, 400f);
         }
 
+
         static ITab_Pawn_Alignment()
         {
             LongEventHandler.ExecuteWhenFinished(() =>

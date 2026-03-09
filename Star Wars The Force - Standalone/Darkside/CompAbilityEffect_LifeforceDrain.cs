@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using UnityEngine;
 using Verse;
-using static UnityEngine.GraphicsBuffer;
 
 namespace TheForce_Standalone.Darkside
 {
@@ -10,7 +9,7 @@ namespace TheForce_Standalone.Darkside
     {
         public new CompProperties_AbilityLifeforceDrain Props => (CompProperties_AbilityLifeforceDrain)props;
 
-        private float Radius => 3f; // Fixed radius of 3 cells
+        private float Radius => 3f;
 
         public override void Apply(LocalTargetInfo target, LocalTargetInfo dest)
         {
@@ -26,21 +25,18 @@ namespace TheForce_Standalone.Darkside
             int plantsDrained = 0;
             int terrainDrained = 0;
 
-            // Apply drain to all targets in radius
             foreach (IntVec3 cell in GenRadial.RadialCellsAround(target.Cell, Radius, true))
             {
                 if (!cell.InBounds(map)) continue;
 
                 float lifeforceFromCell = 0f;
 
-                // Drain from pawns (if any)
                 Pawn pawn = cell.GetFirstPawn(map);
                 if (pawn != null && pawn != parent.pawn)
                 {
                     DrainFromPawn(pawn, lifeforceNeed);
                 }
 
-                // Drain from plants (if any)
                 Plant plant = cell.GetPlant(map);
                 if (plant != null && !plant.Destroyed)
                 {
@@ -48,7 +44,6 @@ namespace TheForce_Standalone.Darkside
                     if (lifeforceFromCell > 0f) plantsDrained++;
                 }
 
-                // Always drain from terrain (regardless of pawns/plants)
                 float terrainLifeforce = DrainFromTerrain(cell, map, lifeforceNeed);
                 lifeforceFromCell += terrainLifeforce;
                 if (terrainLifeforce > 0f) terrainDrained++;
@@ -59,19 +54,18 @@ namespace TheForce_Standalone.Darkside
                     anythingDrained = true;
             }
 
-            // Show summary message
             if (anythingDrained)
             {
-                string message = $"{parent.pawn.LabelShort} drains lifeforce from the area (+{totalLifeforceGained.ToStringPercent()})";
+                string message = "Force.LifeforceDrain.Success".Translate(parent.pawn.LabelShort, totalLifeforceGained.ToStringPercent());
 
                 List<string> sources = new List<string>();
-                if (pawnsDrained > 0) sources.Add($"{pawnsDrained} pawn(s)");
-                if (plantsDrained > 0) sources.Add($"{plantsDrained} plant(s)");
-                if (terrainDrained > 0) sources.Add($"{terrainDrained} terrain tile(s)");
+                if (pawnsDrained > 0) sources.Add("Force.LifeforceDrain.PawnsCount".Translate(pawnsDrained));
+                if (plantsDrained > 0) sources.Add("Force.LifeforceDrain.PlantsCount".Translate(plantsDrained));
+                if (terrainDrained > 0) sources.Add("Force.LifeforceDrain.TerrainCount".Translate(terrainDrained));
 
                 if (sources.Count > 0)
                 {
-                    message += $" [from {string.Join(", ", sources)}]";
+                    message += " " + "Force.LifeforceDrain.Sources".Translate(string.Join(", ", sources));
                 }
 
                 Messages.Message(message, parent.pawn, MessageTypeDefOf.NeutralEvent);
@@ -79,7 +73,7 @@ namespace TheForce_Standalone.Darkside
             else
             {
                 Messages.Message(
-                    "No lifeforce could be drained from the area.",
+                    "Force.LifeforceDrain.NoSources".Translate(),
                     parent.pawn,
                     MessageTypeDefOf.NeutralEvent
                 );
@@ -88,10 +82,8 @@ namespace TheForce_Standalone.Darkside
 
         private void DrainFromPawn(Pawn pawn, Need_Lifeforce lifeforceNeed)
         {
-            // Assuming FeedOnPawn returns the amount of lifeforce gained
             lifeforceNeed.FeedOnPawn(pawn);
         }
-
 
         private float DrainFromPlant(Plant plant, Need_Lifeforce lifeforceNeed)
         {
@@ -179,12 +171,10 @@ namespace TheForce_Standalone.Darkside
             int plantsInRange = 0;
             int fertileTiles = 0;
 
-            // Calculate potential lifeforce from all targets in radius
             foreach (IntVec3 cell in GenRadial.RadialCellsAround(target.Cell, Radius, true))
             {
                 if (!cell.InBounds(map)) continue;
 
-                // Check for pawns
                 Pawn pawn = cell.GetFirstPawn(map);
                 if (pawn != null && pawn != parent.pawn)
                 {
@@ -196,7 +186,6 @@ namespace TheForce_Standalone.Darkside
                     }
                 }
 
-                // Check for plants
                 Plant plant = cell.GetPlant(map);
                 if (plant != null && !plant.Destroyed)
                 {
@@ -204,7 +193,6 @@ namespace TheForce_Standalone.Darkside
                     potentialLifeforce += plant.HitPoints * 0.001f * plant.Growth;
                 }
 
-                // Check terrain
                 TerrainDef terrain = map.terrainGrid.TerrainAt(cell);
                 float terrainLifeforce = GetLifeforceFromTerrain(terrain);
                 if (terrainLifeforce > 0f)
@@ -217,16 +205,16 @@ namespace TheForce_Standalone.Darkside
             if (potentialLifeforce > 0f)
             {
                 List<string> sources = new List<string>();
-                if (pawnsInRange > 0) sources.Add($"{pawnsInRange} pawn(s)");
-                if (plantsInRange > 0) sources.Add($"{plantsInRange} plant(s)");
-                if (fertileTiles > 0) sources.Add($"{fertileTiles} tile(s)");
+                if (pawnsInRange > 0) sources.Add("Force.LifeforceDrain.PreviewPawns".Translate(pawnsInRange));
+                if (plantsInRange > 0) sources.Add("Force.LifeforceDrain.PreviewPlants".Translate(plantsInRange));
+                if (fertileTiles > 0) sources.Add("Force.LifeforceDrain.PreviewTiles".Translate(fertileTiles));
 
-                string sourceText = sources.Count > 0 ? $" from {string.Join(", ", sources)}" : "";
+                string sourceText = sources.Count > 0 ? " " + "Force.LifeforceDrain.PreviewSources".Translate(string.Join(", ", sources)) : "";
 
-                return $"Potential lifeforce: +{potentialLifeforce.ToStringPercent()}{sourceText}";
+                return "Force.LifeforceDrain.Preview".Translate(potentialLifeforce.ToStringPercent(), sourceText);
             }
 
-            return "No lifeforce sources in area";
+            return "Force.LifeforceDrain.NoPreview".Translate();
         }
     }
 

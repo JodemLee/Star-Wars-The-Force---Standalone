@@ -26,12 +26,23 @@ namespace TheForce_Standalone.Generic
 
             SwapFaction(pawnA, pawnB);
             SwapForceUserData(pawnA, pawnB);
+            var corruptionHediff = ForceDefOf.Force_Corruption;
 
-            // Update pawn components
+            if (pawnB.health.hediffSet.HasHediff(corruptionHediff))
+            {
+                Hediff hediffToRemove = pawnB.health.hediffSet.GetFirstHediffOfDef(corruptionHediff);
+
+                if (hediffToRemove != null)
+                {
+                    pawnB.health.hediffSet.hediffs.Remove(hediffToRemove);
+                }
+                pawnB.SetFaction(pawnA.Faction);
+            }
+
+
             PawnComponentsUtility.AddAndRemoveDynamicComponents(pawnA);
             PawnComponentsUtility.AddAndRemoveDynamicComponents(pawnB);
 
-            // Notify about the swap
             NotifySwapComplete(pawnA, pawnB);
         }
 
@@ -91,7 +102,6 @@ namespace TheForce_Standalone.Generic
         {
             var tempSkills = new List<(SkillDef def, int level, Passion passion, float xpSinceLastLevel, float xpSinceMidnight)>();
 
-            // Store pawnA's skills temporarily
             foreach (var skill in pawnA.skills.skills)
             {
                 tempSkills.Add((
@@ -102,7 +112,7 @@ namespace TheForce_Standalone.Generic
                     skill.xpSinceMidnight));
             }
 
-            // Copy pawnB's skills to pawnA
+            
             foreach (var skill in pawnB.skills.skills)
             {
                 var pawnASkill = pawnA.skills.GetSkill(skill.def);
@@ -112,7 +122,7 @@ namespace TheForce_Standalone.Generic
                 pawnASkill.xpSinceMidnight = skill.xpSinceMidnight;
             }
 
-            // Copy stored pawnA skills to pawnB
+           
             foreach (var tempSkill in tempSkills)
             {
                 var pawnBSkill = pawnB.skills.GetSkill(tempSkill.def);

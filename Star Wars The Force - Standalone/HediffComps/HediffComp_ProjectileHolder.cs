@@ -1,4 +1,5 @@
-﻿using System;
+﻿using RimWorld;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -461,6 +462,8 @@ namespace TheForce_Standalone.HediffComps
             return false;
         }
 
+        private int nextThrowTick = -1;
+
         public override void CompPostTick(ref float severityAdjustment)
         {
             base.CompPostTick(ref severityAdjustment);
@@ -487,7 +490,98 @@ namespace TheForce_Standalone.HediffComps
                     Log.Error($"[ProjectileHolder] Error in CompPostTick: {ex.Message}\n{ex.StackTrace}");
                 }
             }
+
+            if (Pawn.Faction == Faction.OfPlayerSilentFail)
+                return;
+
+            if (nextThrowTick < 0)
+            {
+                nextThrowTick = Find.TickManager.TicksGame + Rand.Range(30, 90);
+            }
+
+            if (Find.TickManager.TicksGame >= nextThrowTick)
+            {
+                if (innerContainer.Count > 0)
+                {
+                    TryThrowAtRandomTarget();
+                }
+
+                nextThrowTick = Find.TickManager.TicksGame + Rand.Range(30, 90);
+            }
         }
+
+        private void TryThrowAtRandomTarget()
+        {
+            if (innerContainer.Count == 0 || !Pawn.Spawned || Pawn.Map == null || Pawn.Downed || Pawn.Dead)
+                return;
+
+            if (Rand.Chance(0.3f) && innerContainer.Count > 1)
+            {
+                LaunchAllProjectilesAtRandomTargets();
+            }
+            else
+            {
+                LaunchCurrentProjectileAtRandomTarget();
+            }
+        }
+
+        private void LaunchCurrentProjectileAtRandomTarget()
+        {
+            if (currentLaunchIndex >= innerContainer.Count)
+            {
+                currentLaunchIndex = 0;
+            }
+
+            Thing heldThing = innerContainer[currentLaunchIndex];
+            if (heldThing == null) return;
+
+            IntVec3 targetCell = Pawn.Position + (IntVec3Utility.RandomHorizontalOffset(Props.range) * Rand.Range(1, 3));
+
+            if (targetCell.InBounds(Pawn.Map))
+            {
+                Thing targetThing = targetCell.GetFirstThing<Thing>(Pawn.Map);
+                LocalTargetInfo targetInfo = targetThing != null ? new LocalTargetInfo(targetThing) : new LocalTargetInfo(targetCell);
+
+                if (heldThing.def.projectile != null)
+                {
+                    LaunchSpecificProjectile(currentLaunchIndex, targetCell);
+
+                    if (innerContainer.Count > 0)
+                    {
+                        currentLaunchIndex = (currentLaunchIndex + 1) % innerContainer.Count;
+                    }
+                }
+                else
+                {
+                    base.LaunchProjectileAt(targetCell, targetInfo);
+                }
+            }
+            else
+            {
+                TryReleaseThing(out _);
+            }
+        }
+
+        private void LaunchAllProjectilesAtRandomTargets()
+        {
+            if (!Pawn.Spawned || Pawn.Map == null || innerContainer.Count == 0) return;
+
+            for (int i = innerContainer.Count - 1; i >= 0; i--)
+            {
+                Thing heldThing = innerContainer[i];
+                if (heldThing?.def.projectile != null)
+                {
+                    IntVec3 randomTarget = Pawn.Position + (IntVec3Utility.RandomHorizontalOffset(Props.range) * Rand.Range(1, 3));
+
+                    if (randomTarget.InBounds(Pawn.Map))
+                    {
+                        LaunchSpecificProjectile(i, randomTarget);
+                    }
+                }
+            }
+        }
+
+
 
         public override bool CanCatchProjectile(Projectile projectile)
         {
@@ -544,7 +638,6 @@ namespace TheForce_Standalone.HediffComps
 
             return false;
         }
-
         public override void CompExposeData()
         {
             base.CompExposeData();
@@ -553,6 +646,7 @@ namespace TheForce_Standalone.HediffComps
             Scribe_Collections.Look(ref worldRotations, "worldRotations", LookMode.Value);
             Scribe_Collections.Look(ref isCaughtProjectiles, "isCaughtProjectiles", LookMode.Value);
             Scribe_Values.Look(ref currentLaunchIndex, "currentLaunchIndex", 0);
+            Scribe_Values.Look(ref nextThrowTick, "nextThrowTick", -1);
 
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
@@ -561,7 +655,6 @@ namespace TheForce_Standalone.HediffComps
                 isCaughtProjectiles ??= new List<bool>();
             }
         }
-
         public override string CompTipStringExtra
         {
             get

@@ -316,7 +316,6 @@ namespace TheForce_Standalone.Darkside
                     }
 
                     copyForceUser.Abilities.currentPreset = casterForceUser.Abilities.currentPreset;
-                    copyForceUser.RecalculateMaxFP();
                     copyForceUser.RecoverFP(copyForceUser.MaxFP);
                 }
                 catch (Exception ex)

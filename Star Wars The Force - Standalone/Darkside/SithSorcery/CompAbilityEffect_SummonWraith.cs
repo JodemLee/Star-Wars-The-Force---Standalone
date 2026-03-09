@@ -43,7 +43,7 @@ namespace TheForce_Standalone.Darkside.SithSorcery
                     {
                         if (!forceUser.wraithAnimalTexPath.NullOrEmpty())
                         {
-                            // FIX: Add null check for wraithAnimalKind
+                            
                             if (forceUser.wraithAnimalKind != null)
                             {
                                 animalComp.animalColor = forceUser.barColor;
@@ -59,6 +59,8 @@ namespace TheForce_Standalone.Darkside.SithSorcery
                         else
                         {
                             animalComp.RandomizeAppearance();
+                            animalComp.animalColor = forceUser.barColor;
+                            animalComp.animalColor.a = 0.7f;
                             Log.Warning("Force user has no wraith animal appearance set");
                         }
                     }

@@ -12,7 +12,6 @@ namespace TheForce_Standalone
         private static readonly HashSet<Pawn> ForceUserCache = new HashSet<Pawn>();
         private static readonly HashSet<Pawn> NonForceUserCache = new HashSet<Pawn>();
 
-        // Pre-cached defs for fast lookup
         public static readonly HashSet<TraitDef> ForceTraitDefs = new HashSet<TraitDef>();
         public static readonly HashSet<HediffDef> ForceHediffDefs = new HashSet<HediffDef>();
         public static readonly HashSet<GeneDef> ForceGeneDefs = new HashSet<GeneDef>();
@@ -23,19 +22,15 @@ namespace TheForce_Standalone
         {
             static StaticInitializer()
             {
-                // Cache all trait defs with force sensitivity
                 ForceTraitDefs.UnionWith(DefDatabase<TraitDef>.AllDefs.Where(traitDef =>
                     traitDef.GetModExtension<ModExtension_ForceSensitivity>() != null));
 
-                // Cache all hediff defs with force sensitivity
                 ForceHediffDefs.UnionWith(DefDatabase<HediffDef>.AllDefs.Where(hediffDef =>
                     hediffDef.GetModExtension<ModExtension_ForceSensitivity>() != null));
 
-                // Cache all gene defs with force sensitivity
                 ForceGeneDefs.UnionWith(DefDatabase<GeneDef>.AllDefs.Where(geneDef =>
                     geneDef.GetModExtension<ModExtension_ForceSensitivity>() != null));
 
-                // Cache all pawn kind defs with force user extension
                 ForcePawnKindDefs.UnionWith(DefDatabase<PawnKindDef>.AllDefs.Where(kindDef =>
                     kindDef.GetModExtension<ModExtension_ForceUser>() != null));
             }
@@ -131,6 +126,9 @@ namespace TheForce_Standalone
         {
             ForceUserCache.Remove(pawn);
             NonForceUserCache.Remove(pawn);
+
+            var comp = pawn?.GetComp<CompClass_ForceUser>();
+            comp?.InvalidateForceUserCache();
         }
 
         public static void ClearAllCache()
@@ -229,7 +227,6 @@ namespace TheForce_Standalone
                 Pawn pawn = __instance.pawn;
                 if (pawn != null)
                 {
-                    // Check if the pawn still has any active force-sensitive genes
                     bool stillHasForceGene = false;
                     foreach (var forceGeneDef in ForceSensitivityUtils.ForceGeneDefs)
                     {
@@ -263,7 +260,6 @@ namespace TheForce_Standalone
                 Pawn pawn = __instance.pawn;
                 if (pawn != null)
                 {
-                    // Only update if this gene is actually active and makes the pawn a force user
                     if (__instance.HasActiveGene(geneDef))
                     {
                         ForceSensitivityUtils.ClearCacheForPawn(pawn);
@@ -282,7 +278,8 @@ namespace TheForce_Standalone
         {
             if (trait?.def != null && ForceSensitivityUtils.ForceTraitDefs.Contains(trait.def))
             {
-                ForceSensitivityUtils.ClearCacheForPawn(___pawn);            }
+                ForceSensitivityUtils.ClearCacheForPawn(___pawn);
+            }
         }
     }
 
@@ -299,7 +296,7 @@ namespace TheForce_Standalone
         }
     }
 
-    [HarmonyPatch(typeof(Pawn_HealthTracker), nameof(Pawn_HealthTracker.AddHediff), new Type[] { typeof(Hediff), typeof(BodyPartRecord), typeof(DamageInfo?), typeof(DamageWorker.DamageResult) })]
+    [HarmonyPatch(typeof(Pawn_HealthTracker), nameof(Pawn_HealthTracker.AddHediff), new Type[] { typeof(Hediff), typeof(BodyPartRecord), typeof(DamageInfo?), typeof(Verse.DamageWorker.DamageResult) })]
     public static class Pawn_HealthTracker_AddHediffForceSensitivity
     {
         public static void Postfix(Pawn_HealthTracker __instance, Hediff hediff, Pawn ___pawn)

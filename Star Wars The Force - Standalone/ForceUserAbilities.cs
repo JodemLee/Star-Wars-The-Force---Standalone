@@ -14,6 +14,7 @@ namespace TheForce_Standalone
         private Dictionary<AbilityDef, bool> alreadyHadAbilities = new Dictionary<AbilityDef, bool>();
         private bool onGlobalCooldown = false;
         private int globalCooldownTicksRemaining = 0;
+        public int forceAbilityUsage = -1;
 
         private int availableAbilityPoints = 1;
         public int AvailableAbilityPoints
@@ -23,7 +24,6 @@ namespace TheForce_Standalone
         }
         public bool OnGlobalCooldown => onGlobalCooldown;
 
-        // Ability preset system
         public Dictionary<string, AbilityPreset> abilityPresets = new Dictionary<string, AbilityPreset>();
         public string currentPreset = "Default";
 
@@ -39,7 +39,6 @@ namespace TheForce_Standalone
 
         public bool CanUnlockAbility(AbilityDef abilityDef)
         {
-            // Enhanced null checking
             if (abilityDef == null)
             {
                 Log.Error("Null AbilityDef in CanUnlockAbility");
@@ -52,7 +51,6 @@ namespace TheForce_Standalone
                 return false;
             }
 
-            // Check available points and if already unlocked
             if (AvailableAbilityPoints <= 0)
                 return false;
 
@@ -69,18 +67,15 @@ namespace TheForce_Standalone
             if (forceExt == null)
                 return false;
 
-            // Level requirement
             if (parent.forceLevel < forceExt.RequiredLevel)
                 return false;
 
-            // Check pawn reference
             if (parent.Pawn == null)
             {
                 Log.Warning("Pawn is null in CanUnlockAbility");
                 return false;
             }
 
-            // Check abilities (ANY or ALL)
             if (forceExt.requiredAbilities != null && forceExt.requiredAbilities.Count > 0)
             {
                 bool meetsAbilities = forceExt.requireAllAbilities
@@ -91,7 +86,6 @@ namespace TheForce_Standalone
                     return false;
             }
 
-            // Check traits (ANY or ALL)
             if (forceExt.requiredTraits != null && forceExt.requiredTraits.Count > 0)
             {
                 if (parent.Pawn.story?.traits == null)
@@ -105,7 +99,6 @@ namespace TheForce_Standalone
                     return false;
             }
 
-            // Check hediffs (ANY or ALL)
             if (forceExt.requiredHediffs != null && forceExt.requiredHediffs.Count > 0)
             {
                 if (parent.Pawn.health?.hediffSet == null)
@@ -133,7 +126,6 @@ namespace TheForce_Standalone
                     return false;
             }
 
-            // Only return true if all checks passed
             return true;
         }
 
@@ -145,7 +137,6 @@ namespace TheForce_Standalone
             parent.unlockedAbiliities.Add(abilityDef.defName);
             AvailableAbilityPoints--;
 
-            // Auto-add to current preset when unlocked
             OnAbilityUnlocked(abilityDef.defName);
             UpdatePawnAbilities();
 
@@ -188,6 +179,7 @@ namespace TheForce_Standalone
             Scribe_Values.Look(ref globalCooldownTicksRemaining, "globalCooldownTicksRemaining", 0);
             Scribe_Collections.Look(ref abilityPresets, "abilityPresets", LookMode.Value, LookMode.Deep);
             Scribe_Values.Look(ref currentPreset, "currentPreset", "Default");
+            Scribe_Values.Look(ref forceAbilityUsage, "abilityUsage", 0);
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
             {
                 EnsureDefaultPreset();

@@ -1,22 +1,17 @@
 ﻿using RimWorld;
 using System.Linq;
 using Verse;
+using TheForce_Standalone.Utilities;
 
 namespace TheForce_Standalone.Telekinesis
 {
     public class CompAbilityEffect_ForceWave : CompAbilityEffect
     {
         public float baseDamage = 1f;
-        private Force_ModSettings modSettings = new Force_ModSettings();
         public bool usePsycastStat = false;
         public int offsetMultiplier { get; set; }
         public float coneAngle = 30f;
         public float range = 5f;
-
-        public CompAbilityEffect_ForceWave()
-        {
-            modSettings = new Force_ModSettings();
-        }
 
         public int GetOffsetMultiplier()
         {
@@ -31,6 +26,11 @@ namespace TheForce_Standalone.Telekinesis
             base.Apply(target, dest);
 
             if (!target.IsValid || parent.pawn?.Map == null) return;
+
+            if (Force_ModSettings.forceUsageHardMode && ForceAIUtility.ShouldUseAILogic(parent.pawn))
+            {
+                target = GetAITarget();
+            }
 
             var affectedCells = TelekinesisUtility.GetConeCells(
                 parent.pawn.Position,
@@ -63,6 +63,34 @@ namespace TheForce_Standalone.Telekinesis
                     );
                 }
             }
+        }
+
+        private LocalTargetInfo GetAITarget()
+        {
+            var caster = parent.pawn;
+            float range = parent.def.verbProperties.range;
+
+            var clusters = ForceAIUtility.FindEnemyClusters(caster, range, 3);
+            if (clusters.Count > 0)
+            {
+                var bestCluster = clusters
+                    .OrderByDescending(c => c.enemies.Count)
+                    .ThenBy(c => c.center.DistanceTo(caster.Position))
+                    .First();
+                return new LocalTargetInfo(bestCluster.center);
+            }
+
+            var enemies = ForceAIUtility.GetEnemiesInRange(caster, range);
+            var enemiesNearWalls = enemies.Where(p => ForceAIUtility.IsNearWall(p.Position, caster.Map)).ToList();
+
+            if (enemiesNearWalls.Count >= 2)
+            {
+                var center = ForceAIUtility.CalculateClusterCenter(enemiesNearWalls);
+                return new LocalTargetInfo(center);
+            }
+
+            var nearestEnemy = ForceAIUtility.FindNearestEnemy(caster, range);
+            return nearestEnemy != null ? new LocalTargetInfo(nearestEnemy) : LocalTargetInfo.Invalid;
         }
 
         public override bool CanApplyOn(LocalTargetInfo target, LocalTargetInfo dest)
@@ -98,4 +126,3 @@ namespace TheForce_Standalone.Telekinesis
         }
     }
 }
-

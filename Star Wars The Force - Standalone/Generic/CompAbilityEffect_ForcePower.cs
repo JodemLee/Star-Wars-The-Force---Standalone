@@ -9,6 +9,30 @@ namespace TheForce_Standalone
         protected new CompProperties_AbilityEffect_ForcePower Props =>
             (CompProperties_AbilityEffect_ForcePower)props;
 
+        public override bool CanCast
+        {
+            get
+            {
+                if (parent.OnCooldown)
+                    return false;
+
+                var forceUser = parent.pawn.TryGetComp<CompClass_ForceUser>();
+                if (forceUser?.Abilities.OnGlobalCooldown == true)
+                    return false;
+
+                if (forceUser == null || !forceUser.IsValidForceUser)
+                    return false;
+
+                float cost = GetForceCost();
+                if (forceUser.currentFP < cost)
+                    return false;
+
+
+
+                return base.CanCast;
+            }
+        }
+
         public override bool ShouldHideGizmo
         {
             get
@@ -30,15 +54,11 @@ namespace TheForce_Standalone
             }
         }
 
-
         public override bool AICanTargetNow(LocalTargetInfo target)
         {
-            if (parent.OnCooldown) return false;
-
-            var forceUser = parent.pawn.TryGetComp<CompClass_ForceUser>();
-            if (forceUser?.Abilities.OnGlobalCooldown == true) return false;
-
-            return true;
+            if (!Force_ModSettings.IsAbilityEnabled(parent.def))
+                return false;
+            return CanCast;
         }
 
         protected virtual bool TryConsumeResources()
@@ -50,6 +70,8 @@ namespace TheForce_Standalone
             float cost = GetForceCost();
             if (!forceUser.TrySpendFP(cost))
                 return false;
+
+            forceUser.Abilities.forceAbilityUsage += 1;
 
             ApplyForceEffects(forceUser);
             return true;

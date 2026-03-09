@@ -1,6 +1,7 @@
 ﻿using RimWorld;
-using System;
 using System.Collections.Generic;
+using System.Linq;
+using TheForce_Standalone.Utilities;
 using Verse;
 
 namespace TheForce_Standalone.Telekinesis
@@ -12,6 +13,12 @@ namespace TheForce_Standalone.Telekinesis
         public override void Apply(LocalTargetInfo target, LocalTargetInfo dest)
         {
             base.Apply(target, dest);
+
+            if (Force_ModSettings.forceUsageHardMode && ForceAIUtility.ShouldUseAILogic(parent.pawn))
+            {
+                if (!ShouldUseAttractNow())
+                    return;
+            }
 
             if (!target.IsValid || parent.pawn.Map == null) return;
 
@@ -40,6 +47,49 @@ namespace TheForce_Standalone.Telekinesis
             }
         }
 
+        private bool ShouldUseAttractNow()
+        {
+            var caster = parent.pawn;
+            var map = caster.Map;
+            float radius = parent.def.EffectRadius;
+
+            if (map == null) return false;
+
+            var enemiesInRange = ForceAIUtility.GetEnemiesInRange(caster, radius);
+
+            if (enemiesInRange.Count < 2)
+                return false;
+
+            var isMeleeUser = ForceAIUtility.IsMeleeUser(caster);
+
+            if (isMeleeUser)
+            {
+                var rangedEnemies = enemiesInRange
+                    .Where(p => ForceAIUtility.HasRangedWeapon(p))
+                    .Count();
+
+                if (rangedEnemies >= 1)
+                    return true;
+            }
+            else
+            {
+                var enemiesNotInCover = enemiesInRange
+                    .Where(p => !ForceAIUtility.IsInCover(p.Position, map))
+                    .Count();
+
+                if (enemiesNotInCover >= 2)
+                    return true;
+            }
+
+            var enemiesNearWalls = enemiesInRange
+                .Count(p => ForceAIUtility.IsNearWall(p.Position, map));
+
+            if (enemiesNearWalls >= 2)
+                return true;
+
+            return false;
+        }
+
         public override bool CanApplyOn(LocalTargetInfo target, LocalTargetInfo dest)
         {
             return base.CanApplyOn(target, dest) && Valid(target);
@@ -57,9 +107,8 @@ namespace TheForce_Standalone.Telekinesis
                 var result = new List<Thing>(thingsInRange);
                 return result;
             }
-            catch (Exception ex)
+            catch
             {
-                Log.Error($"[ForceRepulsion] Error in ThingsInRange: {ex}");
                 return new List<Thing>();
             }
         }

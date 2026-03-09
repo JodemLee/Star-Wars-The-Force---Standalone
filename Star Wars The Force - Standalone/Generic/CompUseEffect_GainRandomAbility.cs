@@ -51,6 +51,11 @@ namespace TheForce_Standalone.Generic
             }
         }
 
+        public void SetStoredAbility(AbilityDef ability)
+        {
+            selectedAbility = ability;
+        }
+
         private AbilityDef GetRandomAbility()
         {
             if (Props.abilityCategories == null || Props.abilityCategories.Count == 0)

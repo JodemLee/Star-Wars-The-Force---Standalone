@@ -1,6 +1,7 @@
 ﻿using RimWorld;
-using System;
 using System.Collections.Generic;
+using System.Linq;
+using TheForce_Standalone.Utilities;
 using UnityEngine;
 using Verse;
 
@@ -28,13 +29,17 @@ namespace TheForce_Standalone.Telekinesis
         public override void Apply(LocalTargetInfo target, LocalTargetInfo dest)
         {
             base.Apply(target, dest);
+
+            if (Force_ModSettings.forceUsageHardMode && ForceAIUtility.ShouldUseAILogic(parent.pawn))
+            {
+                if (!ShouldUseRepulsionNow())
+                    return;
+            }
+
             int offsetMultiplier = GetOffsetMultiplier();
             Map map = parent.pawn.Map;
             if (!target.IsValid || map == null)
-            {
-                Log.Warning($"[ForceRepulsion] Invalid target or null map - TargetValid: {target.IsValid}, MapNull: {map == null}");
                 return;
-            }
 
             var things = ThingsInRange();
             foreach (Thing thing in things)
@@ -66,6 +71,35 @@ namespace TheForce_Standalone.Telekinesis
             }
         }
 
+        private bool ShouldUseRepulsionNow()
+        {
+            var caster = parent.pawn;
+            var map = caster.Map;
+            float radius = parent.def.EffectRadius;
+
+            if (map == null) return false;
+
+            var enemiesInRange = ForceAIUtility.GetEnemiesInRange(caster, radius).Count;
+
+            if (enemiesInRange >= 3)
+                return true;
+
+            var enemiesNearWalls = ForceAIUtility.GetEnemiesInRange(caster, radius)
+                .Count(p => ForceAIUtility.IsNearWall(p.Position, map));
+
+            if (enemiesInRange >= 2 && enemiesNearWalls >= 2)
+                return true;
+
+            var adjacentCells = GenAdj.AdjacentCellsAround.Select(c => caster.Position + c);
+            int blockedSides = adjacentCells.Count(cell =>
+                !cell.Walkable(map) || cell.GetEdifice(map)?.def.passability == Traversability.Impassable);
+
+            if (blockedSides >= 3 && enemiesInRange >= 2)
+                return true;
+
+            return false;
+        }
+
         public override bool CanApplyOn(LocalTargetInfo target, LocalTargetInfo dest)
         {
             bool baseResult = base.CanApplyOn(target, dest);
@@ -85,9 +119,8 @@ namespace TheForce_Standalone.Telekinesis
                 var result = new List<Thing>(thingsInRange);
                 return result;
             }
-            catch (Exception ex)
+            catch
             {
-                Log.Error($"[ForceRepulsion] Error in ThingsInRange: {ex}");
                 return new List<Thing>();
             }
         }
@@ -95,11 +128,6 @@ namespace TheForce_Standalone.Telekinesis
         public override bool Valid(LocalTargetInfo target, bool showMessages = true)
         {
             bool baseValid = base.Valid(target, showMessages);
-            if (!baseValid)
-            {
-                Log.Message($"[ForceRepulsion] Target invalid by base validation: {target.Cell}");
-            }
-
             return baseValid;
         }
 

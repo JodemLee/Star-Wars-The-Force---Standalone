@@ -14,7 +14,6 @@ namespace TheForce_Standalone.Darkside
         {
             base.Apply(target, dest);
 
-            // Check if target is a possession mask
             var possessionMask = target.Thing?.TryGetComp<CompPossessionMask>();
             var casterForce = parent.pawn.GetComp<CompClass_ForceUser>();
 
@@ -27,7 +26,6 @@ namespace TheForce_Standalone.Darkside
                 return;
             }
 
-            // Use utility for pawn swapping
             Pawn targetPawn = target.Pawn;
             if (targetPawn == null || targetPawn.Dead ||
                 targetPawn.health.capacities.GetLevel(PawnCapacityDefOf.Consciousness) >= Props.requiredConsciousnessCapacity)
@@ -71,7 +69,7 @@ namespace TheForce_Standalone.Darkside
                 if (!possessionMask.CanBeTargetedByEssenceTransfer())
                 {
                     if (throwMessages)
-                        Messages.Message("Cannot target mask while it is possessing someone.", target.Thing, MessageTypeDefOf.RejectInput);
+                        Messages.Message("Force.EssenceTransfer.MaskPossessing".Translate(), target.Thing, MessageTypeDefOf.RejectInput);
                     return false;
                 }
 
@@ -79,7 +77,7 @@ namespace TheForce_Standalone.Darkside
                     return true;
 
                 if (throwMessages)
-                    Messages.Message("Only ghosts can transfer their essence into the mask.", target.Thing, MessageTypeDefOf.RejectInput);
+                    Messages.Message("Force.EssenceTransfer.OnlyGhostsForMask".Translate(), target.Thing, MessageTypeDefOf.RejectInput);
                 return false;
             }
 
@@ -89,7 +87,7 @@ namespace TheForce_Standalone.Darkside
             if (pawn.health.capacities.GetLevel(PawnCapacityDefOf.Consciousness) >= Props.requiredConsciousnessCapacity)
             {
                 if (throwMessages)
-                    Messages.Message("Target's consciousness is too high for essence transfer.", pawn, MessageTypeDefOf.RejectInput);
+                    Messages.Message("Force.EssenceTransfer.ConsciousnessTooHigh".Translate(), pawn, MessageTypeDefOf.RejectInput);
                 return false;
             }
 

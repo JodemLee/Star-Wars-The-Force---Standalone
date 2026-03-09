@@ -7,6 +7,7 @@ using System.Reflection;
 using TheForce_Standalone.Apprenticeship;
 using TheForce_Standalone.Darkside.SithSorcery;
 using TheForce_Standalone.Generic;
+using TheForce_Standalone.Utilities;
 using UnityEngine;
 using Verse;
 using Verse.Sound;
@@ -472,7 +473,6 @@ namespace TheForce_Standalone.HarmonyPatches
         private static void ShowReflectionEffect(Pawn originalCaster, Pawn reflector,
             ModExtension_AbilityReflection extension, Def sourceDef)
         {
-            // Message with source information
             string message = "AbilityReflected".Translate(originalCaster.LabelShort, reflector.LabelShort, sourceDef.label);
             Messages.Message(message, new LookTargets(originalCaster, reflector), MessageTypeDefOf.NeutralEvent);
 
@@ -509,6 +509,21 @@ namespace TheForce_Standalone.HarmonyPatches
             if (extension.reflectionSound != null)
             {
                 extension.reflectionSound?.PlayOneShot(new TargetInfo(nullifier.PositionHeld, nullifier.MapHeld));
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(PawnGroupMakerUtility), nameof(PawnGroupMakerUtility.GeneratePawns))]
+    public static class Patch_GeneratePawns_Dyad
+    {
+        [HarmonyPostfix]
+        public static void PostfixGeneratePawns(PawnGroupMakerParms parms, ref IEnumerable<Pawn> __result)
+        {
+            if (parms.faction?.def.GetModExtension<FactionExtension_ForceUsers>()?.enableMasterApprenticeSystem == true)
+            {
+                var pawnListForDyad = __result.ToList();
+                ForceDyadUtility.TryCreateForceDyadPairs(pawnListForDyad, parms.faction);
+                __result = pawnListForDyad;
             }
         }
     }

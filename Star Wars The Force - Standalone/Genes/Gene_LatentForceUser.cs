@@ -68,7 +68,6 @@ namespace TheForce_Standalone.Genes
             if (forceComp != null && !forceComp.isInitialized)
             {
                 forceComp.isInitialized = true;
-                forceComp.RecalculateMaxFP();
                 forceComp.RecoverFP(forceComp.MaxFP);
                 forceComp.Abilities.AddAbilityPoint(1);
             }

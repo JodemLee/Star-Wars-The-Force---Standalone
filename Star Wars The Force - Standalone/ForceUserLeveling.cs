@@ -64,7 +64,6 @@ namespace TheForce_Standalone
         {
             parent.forceLevel += amount;
             parent.Abilities.AddAbilityPoint(amount);
-            parent.RecalculateMaxFP();
 
             if (parent.Pawn != null)
             {

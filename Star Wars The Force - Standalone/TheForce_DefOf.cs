@@ -26,11 +26,17 @@ namespace TheForce_Standalone
 
         public static StatDef Force_Darkside_Attunement;
         public static StatDef Force_Lightside_Attunement;
+        public static StatDef Force_FPMax;
+        public static StatDef Force_FPRecovery;
+        public static StatDef Force_Level;
+
+
 
         public static HediffDef Force_Ghost;
         public static HediffDef Force_SithGhost;
         public static HediffDef Force_SithZombie;
         public static HediffDef Force_ProtectionBubble;
+        public static HediffDef Force_Corruption;
 
         public static ThingDef Force_ThrownPawnPush;
         public static ThingDef Force_ThrownPawnWave;
@@ -51,6 +57,7 @@ namespace TheForce_Standalone
         public static HediffDef Force_TemporaryHearingLoss;
 
         public static AbilityDef Force_Apprenticeship;
+        public static InteractionDef Force_DeepTeaching;
 
         public static PawnKindDef Force_DarksideWraith;
         public static ThingDef Force_DarksideWraithRace;
@@ -70,10 +77,23 @@ namespace TheForce_Standalone
         public static HediffDef Force_MechuTuneOverclocking;
         [MayRequireBiotech]
         public static PawnKindDef Force_Mech_Inquisitor;
+        [MayRequireBiotech]
+        public static PawnGroupKindDef Force_Inquisitors;
 
         public static HediffDef Force_SithRitualDrainEssence;
+        public static HediffDef Force_MorichroTrance;
 
 
+        [MayRequireIdeology]
+        public static PreceptDef Force_Leader_HighestForceUser;
+        [MayRequireIdeology]
+        public static PreceptDef Force_Leader_HighestLightside;
+        [MayRequireIdeology]
+        public static PreceptDef Force_Leader_HighestDarkside;
+
+
+        public static GameConditionDef Force_LightsideNexusPresence;
+        public static GameConditionDef Force_DarksideNexusPresence;
 
     }
 }

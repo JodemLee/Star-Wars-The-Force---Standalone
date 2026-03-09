@@ -2,8 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using TheForce_Standalone.HediffComps;
 using UnityEngine;
 using Verse;
 using Verse.Sound;
@@ -15,7 +14,6 @@ namespace TheForce_Standalone.Generic
     {
         private readonly List<IntVec3> tmpCells = new List<IntVec3>();
 
-        // Add these fields for width adjustment
         private float currentLineWidth;
         private const float MinLineWidth = 10f;
         private const float MaxLineWidth = 100f;
@@ -41,15 +39,14 @@ namespace TheForce_Standalone.Generic
             if (affectedCells == null || affectedCells.Count == 0)
                 return;
 
-            // Apply hediff to all pawns in the cone area
             foreach (IntVec3 cell in affectedCells)
             {
                 if (!cell.InBounds(PawnMap))
                     continue;
 
-                foreach (Pawn pawn in cell.GetThingList(PawnMap).OfType<Pawn>())
+                foreach (Thing thing in cell.GetThingList(PawnMap))
                 {
-                    if (IsValidTarget(pawn))
+                    if (thing is Pawn pawn && IsValidTarget(pawn))
                     {
                         ApplyToPawn(pawn, target.Pawn);
                     }
@@ -69,29 +66,27 @@ namespace TheForce_Standalone.Generic
 
             if (Props.onlyApplyToSelf)
             {
-                ApplyInner(Pawn, other, targetParts);
+                if (target == Pawn)
+                    ApplyWithBodyParts(target, other, targetParts);
             }
             else if (Props.applyToTarget)
             {
-                ApplyInner(target, other, targetParts);
+                ApplyWithBodyParts(target, other, targetParts);
             }
             else if (Props.applyToSelf)
             {
-                ApplyInner(Pawn, other, targetParts);
+                if (target == Pawn)
+                    ApplyWithBodyParts(target, other, targetParts);
             }
         }
 
         private List<BodyPartRecord> GetTargetBodyParts(Pawn pawn)
         {
-            List<BodyPartRecord> targetParts = new List<BodyPartRecord>();
-
             if (Props.bodyPartGroup == null && Props.bodyPartTag == null)
             {
-                // If no specific body part targeting, return null to affect whole body
                 return null;
             }
 
-            // Get all matching body parts
             IEnumerable<BodyPartRecord> eligibleParts = pawn.health.hediffSet.GetNotMissingParts()
                 .Where(part =>
                     (Props.bodyPartGroup == null || part.groups.Contains(Props.bodyPartGroup)) &&
@@ -101,57 +96,83 @@ namespace TheForce_Standalone.Generic
 
             if (eligiblePartsList.Count == 0)
             {
-                // If no specific part found and we should affect whole body
                 return Props.affectWholeBodyIfNoPartFound ? null : new List<BodyPartRecord>();
             }
 
             if (Props.affectRandomPartFromGroup)
             {
-                // Return one random part
-                targetParts.Add(eligiblePartsList.RandomElement());
+                return new List<BodyPartRecord> { eligiblePartsList.RandomElement() };
             }
             else
             {
-                // Return ALL matching parts
-                targetParts.AddRange(eligiblePartsList);
+                return eligiblePartsList.ToList();
             }
-
-            return targetParts;
         }
 
-        // Override to use body parts parameter - apply to each matching body part
-        private void ApplyInner(Pawn target, Pawn other, List<BodyPartRecord> bodyParts)
+        private void ApplyWithBodyParts(Pawn target, Pawn other, List<BodyPartRecord> bodyParts)
         {
             if (target == null)
                 return;
 
-            if (bodyParts == null)
+            if (bodyParts == null || bodyParts.Count == 0)
             {
-                // Apply to whole body (no specific part)
-                ApplyToSinglePart(target, other, null);
+                base.ApplyInner(target, other);
                 return;
             }
 
-            // Apply to each matching body part
             foreach (BodyPartRecord bodyPart in bodyParts)
             {
-                ApplyToSinglePart(target, other, bodyPart);
+                if (TryResist(target))
+                {
+                    MoteMaker.ThrowText(target.DrawPos, target.Map, "Resisted".Translate());
+                    continue;
+                }
+
+                if (Props.replaceExisting)
+                {
+                    Hediff firstHediffOfDef = target.health.hediffSet.GetFirstHediffOfDef(Props.hediffDef);
+                    if (firstHediffOfDef != null)
+                    {
+                        target.health.RemoveHediff(firstHediffOfDef);
+                    }
+                }
+
+                Hediff hediff = HediffMaker.MakeHediff(Props.hediffDef, target, bodyPart);
+                HediffComp_Disappears hediffComp_Disappears = hediff.TryGetComp<HediffComp_Disappears>();
+                if (hediffComp_Disappears != null)
+                {
+                    hediffComp_Disappears.ticksToDisappear = GetDurationSeconds(target).SecondsToTicks();
+                }
+
+                if (Props.severity >= 0f)
+                {
+                    hediff.Severity = Props.severity;
+                }
+
+                HediffComp_Link hediffComp_Link = hediff.TryGetComp<HediffComp_Link>();
+                if (hediffComp_Link != null)
+                {
+                    hediffComp_Link.other = other;
+                    hediffComp_Link.drawConnection = target == parent.pawn;
+                }
+
+                HediffComp_LinkWithEffect hediffComp_LinkWithEffect = hediff.TryGetComp<HediffComp_LinkWithEffect>();
+                if (hediffComp_LinkWithEffect != null)
+                {
+                    hediffComp_LinkWithEffect.drawConnection = true;
+                    hediffComp_LinkWithEffect.other = other;
+                    hediffComp_LinkWithEffect.drawConnection = target == parent.pawn;
+                }
+
+                HediffComp_StunDuration hediffComp_Stun = hediff.TryGetComp<HediffComp_StunDuration>();
+                if (hediffComp_Stun != null)
+                {
+                    target.stances.stunner.StunFor(GetDurationSeconds(target).SecondsToTicks(), parent.pawn);
+                    hediffComp_Stun.stunTicksRemaining = target.stances.stunner.StunTicksLeft;
+                }
+
+                target.health.AddHediff(hediff, bodyPart);
             }
-        }
-
-        private void ApplyToSinglePart(Pawn target, Pawn other, BodyPartRecord bodyPart)
-        {
-            // Create hediff
-            Hediff hediff = HediffMaker.MakeHediff(Props.hediffDef, target, bodyPart);
-
-            // Set severity if specified
-            if (Props.severity >= 0f)
-            {
-                hediff.Severity = Props.severity;
-            }
-
-            // Add the hediff
-            target.health.AddHediff(hediff, bodyPart);
         }
 
         private bool IsValidTarget(Pawn pawn)
@@ -162,11 +183,10 @@ namespace TheForce_Standalone.Generic
             if (Props.ignoreSelf && pawn == Pawn)
                 return false;
 
-            // Check faction restrictions if any
-            if (Props.factionHostileOnly && !pawn.Faction.HostileTo(Pawn.Faction))
+            if (Props.factionHostileOnly && (pawn.Faction == null || !pawn.Faction.HostileTo(Pawn.Faction)))
                 return false;
 
-            if (Props.factionNonHostileOnly && pawn.Faction.HostileTo(Pawn.Faction))
+            if (Props.factionNonHostileOnly && pawn.Faction != null && pawn.Faction.HostileTo(Pawn.Faction))
                 return false;
 
             return true;
@@ -177,7 +197,6 @@ namespace TheForce_Standalone.Generic
             if (PawnMap == null || !target.IsValid)
                 return;
 
-            // Handle key presses for width adjustment
             if (KeyBindingDefOf.Designator_RotateRight.JustPressed)
             {
                 currentLineWidth = Mathf.Min(currentLineWidth + WidthIncrement, MaxLineWidth);
@@ -189,10 +208,7 @@ namespace TheForce_Standalone.Generic
                 SoundDefOf.DragSlider.PlayOneShotOnCamera();
             }
 
-            // Draw the rotation controls for visual feedback
             DrawRotationControls();
-
-            // Draw the cone preview
             GenDraw.DrawFieldEdges(AffectedCells(target), Valid(target) ? Color.white : Color.red);
         }
 
@@ -201,12 +217,10 @@ namespace TheForce_Standalone.Generic
             if (Find.CameraDriver.CurrentZoom != CameraZoomRange.Closest)
                 return;
 
-            // Calculate position near the pawn
             Vector2 screenPos = Pawn.DrawPos.MapToUIPosition();
             float leftX = screenPos.x - 100f;
             float bottomY = screenPos.y - 30f;
 
-            // Draw custom controls that show the current width
             Rect winRect = new(leftX, bottomY - 90f, 200f, 90f);
             Find.WindowStack.ImmediateWindow(19485739, winRect, WindowLayer.GameUI, delegate
             {

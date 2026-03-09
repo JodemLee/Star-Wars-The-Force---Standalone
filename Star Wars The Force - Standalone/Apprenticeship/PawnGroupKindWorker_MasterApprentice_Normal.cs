@@ -113,7 +113,6 @@ namespace TheForce_Standalone.Apprenticeship
                     if (forceUserExt != null)
                     {
                         comp.forceLevel = forceUserExt.forceLevelRange.RandomInRange;
-                        comp.RecalculateMaxFP();
                         comp.RecoverFP(comp.MaxFP);
                     }
                 }

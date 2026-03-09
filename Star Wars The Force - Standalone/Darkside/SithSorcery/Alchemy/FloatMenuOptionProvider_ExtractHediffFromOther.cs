@@ -4,9 +4,9 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace TheForce_Standalone.Telekinesis
+namespace TheForce_Standalone.Darkside.SithSorcery.Alchemy
 {
-    internal class CompAbilityEffect_ForceSuspension
+    internal class FloatMenuOptionProvider_ExtractHediffFromOther
     {
     }
 }

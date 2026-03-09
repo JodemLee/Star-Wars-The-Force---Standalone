@@ -12,7 +12,7 @@ using Verse.Sound;
 namespace TheForce_Standalone.HediffComps
 {
     [StaticConstructorOnStartup]
-    internal class HediffComp_ThingHolder : HediffComp, ISuspendableThingHolder
+    public class HediffComp_ThingHolder : HediffComp, ISuspendableThingHolder
     {
         protected ThingOwner<Thing> innerContainer;
         public Material thingMaterial;
@@ -329,7 +329,9 @@ namespace TheForce_Standalone.HediffComps
 
         public virtual void LaunchProjectileAt(IntVec3 targetCell, LocalTargetInfo targetInfo)
         {
-            if (!CanLaunchProjectile || !targetCell.IsValid)
+            bool isPlayerPawn = Pawn.Faction == Faction.OfPlayerSilentFail;
+
+            if ((isPlayerPawn && !CanLaunchProjectile) || !targetCell.IsValid)
             {
                 Log.Warning("[ForceThrow] Cannot launch - invalid conditions");
                 return;
@@ -395,17 +397,19 @@ namespace TheForce_Standalone.HediffComps
             return innerContainer.TryDrop(releasedThing, parent.pawn.Position, parent.pawn.Map, ThingPlaceMode.Near, 1, out _);
         }
 
+
         public override void CompPostPostRemoved()
         {
-            base.CompPostPostRemoved();
             TryReleaseThing(out _);
+            base.CompPostPostRemoved();
         }
 
-        public override void Notify_PawnDied(DamageInfo? dinfo, Hediff culprit = null)
+        public override void Notify_PawnKilled()
         {
             TryReleaseThing(out _);
-            base.Notify_PawnDied(dinfo, culprit);
+            base.Notify_PawnKilled();
         }
+
 
         public override string CompTipStringExtra
         {
@@ -433,10 +437,52 @@ namespace TheForce_Standalone.HediffComps
             }
         }
 
+        private int nextThrowTick = -1;
         public override void CompPostTick(ref float severityAdjustment)
         {
             base.CompPostTick(ref severityAdjustment);
 
+            // Only for non-player pawns
+            if (Pawn.Faction == Faction.OfPlayerSilentFail)
+                return;
+
+            // Initialize next throw tick if not set
+            if (nextThrowTick < 0)
+            {
+                nextThrowTick = Find.TickManager.TicksGame + Rand.Range(30, 90);
+            }
+
+            // Check if it's time to throw
+            if (Find.TickManager.TicksGame >= nextThrowTick)
+            {
+                if (HeldThing != null)
+                {
+                    TryThrowAtRandomTarget();
+                }
+
+                // Reset timer for next thro
+                nextThrowTick = Find.TickManager.TicksGame + Rand.Range(300, 900);
+            }
+        }
+
+        private void TryThrowAtRandomTarget()
+        {
+            if (HeldThing == null || !Pawn.Spawned || Pawn.Map == null)
+                return;
+
+            IntVec3 targetCell = Pawn.Position + (IntVec3Utility.RandomHorizontalOffset(Props.range) * Rand.Range(1, 3));
+
+            if (targetCell.InBounds(Pawn.Map))
+            {
+                Thing targetThing = targetCell.GetFirstThing<Thing>(Pawn.Map);
+                LocalTargetInfo targetInfo = targetThing != null ? new LocalTargetInfo(targetThing) : new LocalTargetInfo(targetCell);
+
+                LaunchProjectileAt(targetCell, targetInfo);
+            }
+            else
+            {
+                TryReleaseThing(out _);
+            }
         }
 
         public virtual bool CanCatchProjectile(Projectile projectile)
@@ -451,7 +497,7 @@ namespace TheForce_Standalone.HediffComps
     }
 
 
-    internal class HediffCompProperties_ThingHolder : HediffCompProperties
+    public class HediffCompProperties_ThingHolder : HediffCompProperties
     {
         public float range = 30f;
         public SoundDef soundCast;

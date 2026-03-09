@@ -1,5 +1,6 @@
 ﻿using RimWorld;
 using TheForce_Standalone.Alignment;
+using TheForce_Standalone.Mod_Extensions;
 using UnityEngine;
 using Verse;
 
@@ -8,15 +9,15 @@ namespace TheForce_Standalone
     public class ForceUserAlignment
     {
         private readonly CompClass_ForceUser parent;
-        private float darkSideAttunement;
-        private float lightSideAttunement;
+        public float darkSideAttunement;
+        public float lightSideAttunement;
         public CrystalTransformationSystem CrystalTransformation { get; private set; }
 
         public bool enableDarkSideVisuals = true;
 
         public float DarkSideAttunement
         {
-            get => darkSideAttunement;
+            get => parent.Pawn.GetStatValue(ForceDefOf.Force_Darkside_Attunement);
             set
             {
                 float oldValue = darkSideAttunement;
@@ -30,7 +31,7 @@ namespace TheForce_Standalone
 
         public float LightSideAttunement
         {
-            get => lightSideAttunement;
+            get => parent.Pawn.GetStatValue(ForceDefOf.Force_Lightside_Attunement);
             set
             {
                 float oldValue = lightSideAttunement;
@@ -43,6 +44,44 @@ namespace TheForce_Standalone
         }
 
         public float AlignmentBalance => (lightSideAttunement - darkSideAttunement) / 100f;
+
+
+
+        public bool FallenTitleCheck(Pawn pawn)
+        {
+            if (pawn == null || parent.Pawn.royalty.AllTitlesForReading == null)
+            {
+                return false;
+            }
+
+            foreach (var title in parent.Pawn.royalty.AllTitlesForReading)
+            {
+                var faction = title.faction;
+                if (faction == null)
+                {
+                    continue;
+                }
+
+                var titleDef = title.def;
+                var titleExtension = titleDef.GetModExtension<ModExtension_TitleAlignment>();
+                if (titleExtension != null)
+                {
+                    if (titleExtension.maxDarkSideAllowed >= 0 &&
+                        DarkSideAttunement > titleExtension.maxDarkSideAllowed)
+                    {
+                        return true;
+                    }
+
+                    if (titleExtension.maxLightSideAllowed >= 0 &&
+                        LightSideAttunement > titleExtension.maxLightSideAllowed)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
 
         public ForceUserAlignment(CompClass_ForceUser parent)
         {
@@ -83,20 +122,8 @@ namespace TheForce_Standalone
 
         public float GetStatOffset(StatDef stat)
         {
-            if (stat == StatDef.Named("Force_Darkside_Attunement"))
-                return DarkSideAttunement -= stat.defaultBaseValue;
-            if (stat == StatDef.Named("Force_Lightside_Attunement"))
-                return LightSideAttunement -= stat.defaultBaseValue;
             return 0f;
         }
 
-        public float GetStatFactor(StatDef stat)
-        {
-            if (stat == StatDef.Named("Force_Darkside_Attunement"))
-                return DarkSideAttunement *= stat.defaultBaseValue;
-            if (stat == StatDef.Named("Force_Lightside_Attunement"))
-                return LightSideAttunement *= stat.defaultBaseValue;
-            return 1f;
-        }
     }
 }

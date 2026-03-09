@@ -261,7 +261,6 @@ namespace TheForce_Standalone.Dialogs
                         forceUser.Abilities?.Reset();
 
                         // Reinitialize
-                        forceUser.RecalculateMaxFP();
                         forceUser.RecoverFP(forceUser.MaxFP);
                         forceUser.Abilities.EnsureDefaultPreset();
 

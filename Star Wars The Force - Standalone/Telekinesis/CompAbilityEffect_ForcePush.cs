@@ -1,5 +1,6 @@
 ﻿using RimWorld;
 using Verse;
+using TheForce_Standalone.Utilities;
 
 namespace TheForce_Standalone.Telekinesis
 {
@@ -8,13 +9,6 @@ namespace TheForce_Standalone.Telekinesis
         public float baseDamage = 1f;
         public bool usePsycastStat = false;
         public int offsetMultiplier = 1;
-
-        Force_ModSettings modSettings = new Force_ModSettings();
-
-        public CompAbilityEffect_ForcePush()
-        {
-            modSettings = new Force_ModSettings();
-        }
 
         public int GetOffsetMultiplier()
         {
@@ -35,6 +29,11 @@ namespace TheForce_Standalone.Telekinesis
             base.Apply(target, dest);
 
             if (!target.IsValid || parent.pawn?.Map == null) return;
+
+            if (Force_ModSettings.forceUsageHardMode && ForceAIUtility.ShouldUseAILogic(parent.pawn))
+            {
+                target = GetAITarget();
+            }
 
             IntVec3 pushPos = TelekinesisUtility.CalculatePushPosition(
                 parent.pawn.Position,
@@ -60,6 +59,19 @@ namespace TheForce_Standalone.Telekinesis
             {
                 target.Thing.Position = pushPos;
             }
+        }
+
+        private LocalTargetInfo GetAITarget()
+        {
+            var caster = parent.pawn;
+            float range = parent.def.verbProperties.range;
+
+            var target = ForceAIUtility.FindEnemyNearWalls(caster, range)
+                      ?? ForceAIUtility.FindEnemyInCover(caster, range)
+                      ?? ForceAIUtility.FindMeleeThreat(caster, range)
+                      ?? ForceAIUtility.FindNearestEnemy(caster, range);
+
+            return target != null ? new LocalTargetInfo(target) : LocalTargetInfo.Invalid;
         }
 
         public override bool CanApplyOn(LocalTargetInfo target, LocalTargetInfo dest)

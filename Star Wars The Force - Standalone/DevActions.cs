@@ -111,7 +111,6 @@ namespace TheForce_Standalone
                         forceUser.Abilities?.Reset();
 
                         // Reinitialize
-                        forceUser.RecalculateMaxFP();
                         forceUser.RecoverFP(forceUser.MaxFP);
                         forceUser.Abilities.EnsureDefaultPreset();
 

@@ -5,13 +5,11 @@ namespace TheForce_Standalone
 {
     public static class PositionUtils
     {
-        // Checks if a position is valid (walkable and in bounds)
         public static bool CheckValidPosition(IntVec3 position, Map map)
         {
             return position.InBounds(map) && position.Standable(map);
         }
 
-        // Finds a valid position close to the original position using the offset
         public static IntVec3 FindValidPosition(IntVec3 originalPosition, IntVec3 offset, Map map)
         {
             IntVec3 closestValidPosition = originalPosition;

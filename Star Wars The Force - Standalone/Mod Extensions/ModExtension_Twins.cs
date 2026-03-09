@@ -3,10 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using Verse;
 
-namespace TheForce_Standalone.Darkside.SithSorcery.Alchemy
+namespace TheForce_Standalone.Mod_Extensions
 {
-    internal class WorkGiver_HaulToAlchemySpot
+    internal class ModExtension_Twins : DefModExtension
     {
     }
 }

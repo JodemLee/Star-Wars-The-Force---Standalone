@@ -1,9 +1,7 @@
 ﻿using RimWorld;
-using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
+using TheForce_Standalone.Utilities;
 using UnityEngine;
 using Verse;
 using Verse.Sound;
@@ -15,6 +13,14 @@ namespace TheForce_Standalone.Telekinesis
         public override void Apply(LocalTargetInfo target, LocalTargetInfo dest)
         {
             base.Apply(target, dest);
+
+            if (Force_ModSettings.forceUsageHardMode && ForceAIUtility.ShouldUseAILogic(parent.pawn))
+            {
+                var aiTarget = ForceAIUtility.FindDisassembleTarget(parent.pawn, parent.def.verbProperties.range);
+                if (aiTarget == null)
+                    return;
+                target = new LocalTargetInfo(aiTarget);
+            }
 
             Thing targetThing = target.Thing;
             if (targetThing == null)
@@ -198,6 +204,10 @@ namespace TheForce_Standalone.Telekinesis
 
             Thing targetThing = target.Thing;
             if (targetThing == null)
+                return true;
+
+            // AI doesn't need validation messages
+            if (Force_ModSettings.forceUsageHardMode && ForceAIUtility.ShouldUseAILogic(parent.pawn))
                 return true;
 
             if (targetThing is Pawn pawn && IsMechanoid(pawn))

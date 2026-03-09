@@ -33,7 +33,6 @@ namespace TheForce_Standalone.Lightside
 
             if (Find.Selector.IsSelected(parent.pawn))
             {
-                // Show selection menu if player is controlling
                 List<FloatMenuOption> options = new List<FloatMenuOption>();
                 foreach (ThingWithComps item in eligibleItems)
                 {

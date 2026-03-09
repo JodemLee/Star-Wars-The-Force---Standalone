@@ -1,24 +1,25 @@
 ﻿using RimWorld;
 using Verse;
 using Verse.Sound;
+using TheForce_Standalone.Utilities;
+using System.Linq;
 
 namespace TheForce_Standalone.Telekinesis
 {
     internal class CompAbilityEffect_ForcePull : CompAbilityEffect
     {
         private float maxPullDistance = 10f;
-        Force_ModSettings modSettings = new Force_ModSettings();
-
-        public CompAbilityEffect_ForcePull()
-        {
-            modSettings = new Force_ModSettings();
-        }
 
         public override void Apply(LocalTargetInfo target, LocalTargetInfo dest)
         {
             base.Apply(target, dest);
 
             if (!target.IsValid || parent.pawn?.Map == null) return;
+
+            if (Force_ModSettings.forceUsageHardMode && ForceAIUtility.ShouldUseAILogic(parent.pawn))
+            {
+                target = GetAITarget();
+            }
 
             IntVec3 pullPos = TelekinesisUtility.CalculatePullPosition(
                 parent.pawn.Position,
@@ -41,6 +42,46 @@ namespace TheForce_Standalone.Telekinesis
             {
                 Equip(parent.pawn, target.Thing as ThingWithComps);
             }
+        }
+
+        private LocalTargetInfo GetAITarget()
+        {
+            var caster = parent.pawn;
+            float range = parent.def.verbProperties.range;
+
+            if (ForceAIUtility.CanEquipWeapon(caster) && caster.equipment.Primary == null)
+            {
+                var weapons = ForceAIUtility.GetWeaponsInRange(caster, range);
+                var bestWeapon = weapons
+                    .OrderByDescending(w => w.MarketValue)
+                    .ThenByDescending(w => w.GetStatValue(StatDefOf.MarketValue))
+                    .FirstOrDefault();
+
+                if (bestWeapon != null)
+                    return new LocalTargetInfo(bestWeapon);
+            }
+
+            var isMeleeUser = ForceAIUtility.IsMeleeUser(caster);
+
+            if (isMeleeUser)
+            {
+                var enemies = ForceAIUtility.GetEnemiesInRange(caster, range);
+                var rangedEnemy = enemies
+                    .Where(p => ForceAIUtility.HasRangedWeapon(p))
+                    .OrderByDescending(p => p.skills?.GetSkill(SkillDefOf.Shooting)?.Level ?? 0)
+                    .ThenBy(p => p.Position.DistanceTo(caster.Position))
+                    .FirstOrDefault();
+
+                if (rangedEnemy != null)
+                    return new LocalTargetInfo(rangedEnemy);
+            }
+
+            var target = ForceAIUtility.FindSkilledShooter(caster, range, 10)
+                      ?? ForceAIUtility.FindEnemyInCover(caster, range)
+                      ?? ForceAIUtility.FindWoundedEnemy(caster, range, 0.5f)
+                      ?? ForceAIUtility.FindNearestEnemy(caster, range);
+
+            return target != null ? new LocalTargetInfo(target) : LocalTargetInfo.Invalid;
         }
 
         private void Equip(Pawn equipper, ThingWithComps thingWithComps)

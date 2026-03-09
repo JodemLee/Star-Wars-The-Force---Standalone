@@ -223,7 +223,7 @@ namespace TheForce_Standalone
 
                 // Preset button
                 Rect presetRect = new(inRect.width - 200f, titleHeight + 5f, 190f, 25f);
-                if (Widgets.ButtonText(presetRect, "Presets".Translate()))
+                if (Widgets.ButtonText(presetRect, "Force.AbilityPresets".Translate()))
                 {
                     forceUser.Abilities.EnsureDefaultPreset();
                     Find.WindowStack.Add(new Dialog_AbilityPresets(forceUser));
@@ -340,7 +340,7 @@ namespace TheForce_Standalone
                     {
                         Rect toggleRect = new(mainRect.x + mainRect.width - 100f, mainRect.y + 30f, 100f, 24f);
 
-                        if (Widgets.ButtonText(toggleRect, isActive ? "Active".Translate() : "Inactive".Translate()))
+                        if (Widgets.ButtonText(toggleRect, isActive ? "Force.AbilityActive".Translate() : "Force.AbilityInactive".Translate()))
                         {
                             forceUser.Abilities.ToggleAbilityInPreset(abilityDef.defName, !isActive);
                         }

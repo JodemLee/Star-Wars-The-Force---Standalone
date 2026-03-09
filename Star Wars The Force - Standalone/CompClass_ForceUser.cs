@@ -50,7 +50,23 @@ namespace TheForce_Standalone
 
         public CompProperties_ForceUser Props => (CompProperties_ForceUser)props;
         public Pawn Pawn => parent as Pawn;
-        public bool IsValidForceUser => Pawn != null && ForceSensitivityUtils.IsValidForceUser(Pawn);
+
+        private bool? _cachedIsValidForceUser = null;
+        private int _lastCacheTick = -1;
+        private const int CACHE_TICK_INTERVAL = 60;
+
+        public bool IsValidForceUser
+        {
+            get
+            {
+                if (_cachedIsValidForceUser == null || _lastCacheTick < 0 || Find.TickManager.TicksGame - _lastCacheTick > CACHE_TICK_INTERVAL)
+                {
+                    UpdateIsValidForceUserCache();
+                }
+                return _cachedIsValidForceUser.Value;
+            }
+        }
+
         public bool isInitialized;
         public bool enableCrystalTransformation = true;
 
@@ -122,6 +138,66 @@ namespace TheForce_Standalone
             Apprenticeship = new Force_ApprenticeshipSystem(this);
         }
 
+        private void UpdateIsValidForceUserCache()
+        {
+            bool wasValid = _cachedIsValidForceUser ?? false;
+            _cachedIsValidForceUser = Pawn != null && ForceSensitivityUtils.IsValidForceUser(Pawn);
+            _lastCacheTick = Find.TickManager.TicksGame;
+
+            if (wasValid != _cachedIsValidForceUser.Value)
+            {
+                OnForceUserStatusChanged(wasValid, _cachedIsValidForceUser.Value);
+            }
+        }
+
+        private void OnForceUserStatusChanged(bool wasValid, bool isValid)
+        {
+            if (Pawn == null) return;
+
+            if (!wasValid && isValid)
+            {
+                if (!isInitialized)
+                {
+                    InitializeForceUser();
+                }
+            }
+            else if (wasValid && !isValid)
+            {
+                CleanupForceUser();
+            }
+        }
+
+        private void InitializeForceUser()
+        {
+            Leveling?.Initialize();
+            Abilities?.Initialize();
+            Alignment?.Initialize();
+            Apprenticeship?.Initialize();
+            RecoverFP(MaxFP);
+
+            if (wraithAnimalTexPath.NullOrEmpty())
+            {
+                RandomizeWraithAppearance();
+            }
+
+            SetBarColor(Pawn);
+            isInitialized = true;
+        }
+
+        private void CleanupForceUser()
+        {
+            currentFP = 0;
+            maxFP = 0;
+            unlockedAbiliities.Clear();
+            isInitialized = false;
+        }
+
+        public void InvalidateForceUserCache()
+        {
+            _cachedIsValidForceUser = null;
+            _lastCacheTick = -1;
+        }
+
         public virtual void SetBarColor(Pawn pawn)
         {
             if (pawn == null)
@@ -164,7 +240,6 @@ namespace TheForce_Standalone
         {
             base.PostSpawnSetup(respawningAfterLoad);
 
-            // Initialize subsystems first if they don't exist
             if (Abilities == null) Abilities = new ForceUserAbilities(this);
             if (Alignment == null) Alignment = new ForceUserAlignment(this);
             if (Leveling == null) Leveling = new ForceUserLeveling(this);
@@ -181,35 +256,19 @@ namespace TheForce_Standalone
 
             if (!isInitialized)
             {
-                Leveling.Initialize();
-                Abilities.Initialize();
-                Alignment.Initialize();
-                Apprenticeship.Initialize();
-                RecalculateMaxFP();
-                RecoverFP(MaxFP);
-
-                if (wraithAnimalTexPath.NullOrEmpty())
-                {
-                    RandomizeWraithAppearance();
-                }
+                InitializeForceUser();
 
                 if (!respawningAfterLoad)
                 {
                     Abilities.AddAbilityPoint(1);
                 }
-
-                SetBarColor(Pawn);
-                isInitialized = true;
             }
 
-            // Backwards compatibility: Migrate from hediffs to comp system
             if (respawningAfterLoad)
             {
                 MigrateFromHediffs();
             }
 
-            // Always recalculate FP on load
-            RecalculateMaxFP();
 
             if (respawningAfterLoad)
             {
@@ -306,7 +365,6 @@ namespace TheForce_Standalone
                 }
             }
 
-            // Check apprentice relationships
             if (forceComp.Apprenticeship.master != null)
             {
                 var master = forceComp.Apprenticeship.master;
@@ -324,28 +382,12 @@ namespace TheForce_Standalone
             }
         }
 
-        // FP Management
         private float maxFP;
+
         public float MaxFP
         {
-            get => maxFP;
+            get => Pawn.GetStatValue(ForceDefOf.Force_FPMax);
             private set => maxFP = value;
-        }
-        public float FPRatio => MaxFP > 0 ? currentFP / MaxFP : 0f;
-
-        public void RecalculateMaxFP()
-        {
-            float baseFP = 20f + (forceLevel * 5f);
-            if (Pawn != null)
-            {
-                float psychicSensitivity = Pawn.GetStatValue(StatDef.Named("Force_FPMax"), true, -1);
-                MaxFP = baseFP * (psychicSensitivity <= 0 ? 1f : psychicSensitivity);
-            }
-            else
-            {
-                MaxFP = baseFP;
-            }
-            currentFP = Mathf.Min(currentFP, MaxFP);
         }
 
         public bool TrySpendFP(float amount)
@@ -355,6 +397,10 @@ namespace TheForce_Standalone
             return true;
         }
 
+        public float FPRatio => MaxFP > 0 ? currentFP / MaxFP : 0f;
+
+
+
         public void RecoverFP(float amount) => currentFP = Mathf.Min(currentFP + amount, MaxFP);
         public void DrainFP(float amount) => currentFP = Mathf.Max(currentFP - amount, 0f);
 
@@ -363,23 +409,22 @@ namespace TheForce_Standalone
             base.CompTick();
             if (!IsValidForceUser) return;
 
-            if (Find.TickManager.TicksGame % 60 == 0)
+            if (Pawn.IsHashIntervalTick(60))
             {
-                RecalculateMaxFP();
-                if (currentFP < MaxFP && !Pawn.Drafted)
+                if (currentFP < MaxFP)
                 {
-                    RecoverFP(Pawn.GetStatValue(StatDef.Named("Force_FPRecovery"), true, 1));
-                }
-                if (currentFP < MaxFP && Pawn.Drafted)
-                {
-                    var combatDebuff = Pawn.GetStatValue(StatDef.Named("Force_FPRecovery")) / 2f;
-                    RecoverFP(combatDebuff);
+                    float recovery = Pawn.GetStatValue(ForceDefOf.Force_FPRecovery, true, 1);
+                    if (Pawn.Drafted)
+                    {
+                        recovery /= 2f;
+                    }
+                    RecoverFP(recovery);
                 }
             }
 
-            // Tick apprenticeship system
             Apprenticeship?.Tick();
         }
+
 
         public override void CompTickInterval(int delta)
         {
@@ -422,10 +467,6 @@ namespace TheForce_Standalone
 
             foreach (var gizmo in GizmoUtils.GetForceUserGizmos(this))
                 yield return gizmo;
-
-            // Add apprenticeship gizmos
-            //foreach (var gizmo in Apprenticeship.GetGizmos())
-            //    yield return gizmo;
 
             if (enableCrystalTransformation)
             {
@@ -525,159 +566,6 @@ namespace TheForce_Standalone
         public CompProperties_ForceUser()
         {
             compClass = typeof(CompClass_ForceUser);
-        }
-    }
-
-    [StaticConstructorOnStartup]
-    public static class InitializeForceUserComp
-    {
-        static InitializeForceUserComp()
-        {
-            foreach (ThingDef def in DefDatabase<ThingDef>.AllDefsListForReading)
-            {
-                if (def.race?.Humanlike ?? false)
-                {
-                    bool hasForceUser = def.comps?.Any(cp => cp.compClass == typeof(CompClass_ForceUser)) ?? false;
-                    if (!hasForceUser)
-                    {
-                        CompProperties_ForceUser props = new CompProperties_ForceUser()
-                        {
-                            compClass = typeof(CompClass_ForceUser),
-                            renderNodeProperties = GetDefaultRenderNodes()
-                        };
-
-                        def.comps.Add(props);
-                        props.ResolveReferences(def);
-                    }
-                }
-            }
-        }
-
-        private static List<PawnRenderNodeProperties> GetDefaultRenderNodes()
-        {
-            return new List<PawnRenderNodeProperties>
-            {
-                new PawnRenderNodeProperties_AlignmentCondition()
-                {
-                    texPath = "Things/Pawn/Humanlike/HeadAttachments/SithEyes/Male/SithEyes_Male",
-                    texPathFemale = "Things/Pawn/Humanlike/HeadAttachments/SithEyes/Female/SithEyes_Female",
-                    workerClass = typeof(PawnRenderNodeWorker_AlignmentConditions),
-                    parentTagDef = PawnRenderNodeTagDefOf.Head,
-                    anchorTag = PawnDrawUtility.AnchorTagEyeRight,
-                    alignment = Alignment.AlignmentType.Darkside,
-                    requiredAlignment = 100f,
-                    rotDrawMode = RotDrawMode.Fresh | RotDrawMode.Rotting,
-                    drawSize = new Vector2(0.2f, 0.2f),
-                    side = PawnRenderNodeProperties.Side.Right,
-                    drawData = (DrawData)CreateDrawDataForRightEye()
-                },
-                new PawnRenderNodeProperties_AlignmentCondition()
-                {
-                    texPath = "Things/Pawn/Humanlike/HeadAttachments/SithEyes/Male/SithEyes_Male",
-                    texPathFemale = "Things/Pawn/Humanlike/HeadAttachments/SithEyes/Female/SithEyes_Female",
-                    workerClass = typeof(PawnRenderNodeWorker_AlignmentConditions),
-                    parentTagDef = PawnRenderNodeTagDefOf.Head,
-                    anchorTag = PawnDrawUtility.AnchorTagEyeLeft,
-                    alignment = Alignment.AlignmentType.Darkside,
-                    requiredAlignment = 100f,
-                    rotDrawMode = RotDrawMode.Fresh | RotDrawMode.Rotting,
-                    drawSize = new Vector2(0.2f, 0.2f),
-                    side = PawnRenderNodeProperties.Side.Left,
-                    drawData = (DrawData)CreateDrawDataForLeftEye()
-                }
-            };
-        }
-
-        private static object CreateDrawDataForRightEye()
-        {
-            Type drawDataType = typeof(PawnRenderNodeProperties).Assembly.GetType("Verse.DrawData");
-            Type rotationalDataType = drawDataType.GetNestedType("RotationalData");
-
-            object defaultRotationalData = CreateRotationalData(rotationalDataType,
-                rotation: null,
-                layer: 54f,
-                offset: new Vector3(0f, 0f, -0.25f));
-
-            MethodInfo newWithDataMethod = drawDataType.GetMethod("NewWithData", BindingFlags.Public | BindingFlags.Static);
-            if (newWithDataMethod != null)
-            {
-                Array rotationalDataArray = Array.CreateInstance(rotationalDataType, 1);
-                rotationalDataArray.SetValue(defaultRotationalData, 0);
-                return newWithDataMethod.Invoke(null, new object[] { rotationalDataArray });
-            }
-
-            return null;
-        }
-
-        private static object CreateDrawDataForLeftEye()
-        {
-            Type drawDataType = typeof(PawnRenderNodeProperties).Assembly.GetType("Verse.DrawData");
-            Type rotationalDataType = drawDataType.GetNestedType("RotationalData");
-
-            object defaultRotationalData = CreateRotationalData(rotationalDataType,
-                rotation: null,
-                layer: 54f,
-                offset: new Vector3(0f, 0f, -0.25f),
-                flip: true);
-
-            object dataWestRotationalData = CreateRotationalData(rotationalDataType,
-                rotation: Rot4.West,
-                flip: false);
-
-            MethodInfo newWithDataMethod = drawDataType.GetMethod("NewWithData", BindingFlags.Public | BindingFlags.Static);
-            if (newWithDataMethod != null)
-            {
-                Array rotationalDataArray = Array.CreateInstance(rotationalDataType, 2);
-                rotationalDataArray.SetValue(defaultRotationalData, 0);
-                rotationalDataArray.SetValue(dataWestRotationalData, 1);
-                return newWithDataMethod.Invoke(null, new object[] { rotationalDataArray });
-            }
-
-            return null;
-        }
-
-        private static object CreateRotationalData(Type rotationalDataType, Rot4? rotation = null, float? layer = null,
-            Vector3? offset = null, float? rotationOffset = null, Vector2? pivot = null, bool? flip = null)
-        {
-            object rotationalData = Activator.CreateInstance(rotationalDataType);
-
-            if (rotation.HasValue)
-            {
-                FieldInfo rotationField = rotationalDataType.GetField("rotation");
-                rotationField.SetValue(rotationalData, rotation.Value);
-            }
-
-            if (layer.HasValue)
-            {
-                FieldInfo layerField = rotationalDataType.GetField("layer");
-                layerField.SetValue(rotationalData, layer.Value);
-            }
-
-            if (offset.HasValue)
-            {
-                FieldInfo offsetField = rotationalDataType.GetField("offset");
-                offsetField.SetValue(rotationalData, offset.Value);
-            }
-
-            if (rotationOffset.HasValue)
-            {
-                FieldInfo rotationOffsetField = rotationalDataType.GetField("rotationOffset");
-                rotationOffsetField.SetValue(rotationalData, rotationOffset.Value);
-            }
-
-            if (pivot.HasValue)
-            {
-                FieldInfo pivotField = rotationalDataType.GetField("pivot");
-                pivotField.SetValue(rotationalData, pivot.Value);
-            }
-
-            if (flip.HasValue)
-            {
-                FieldInfo flipField = rotationalDataType.GetField("flip");
-                flipField.SetValue(rotationalData, flip.Value);
-            }
-
-            return rotationalData;
         }
     }
 }

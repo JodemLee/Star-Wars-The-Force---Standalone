@@ -31,6 +31,9 @@ namespace TheForce_Standalone.Darkside.SithSorcery
 
             foreach (var kind in Comp_RandomAnimalAppearance.GetValidAnimalKinds())
             {
+                if (!HasValidTexture(kind))
+                    continue;
+
                 var bodyDef = kind.race.race.body;
                 if (bodyDef == null) continue;
 
@@ -41,6 +44,28 @@ namespace TheForce_Standalone.Darkside.SithSorcery
             }
 
             return categories.OrderBy(x => x.Key.defName).ToDictionary(x => x.Key, x => x.Value);
+        }
+
+        private bool HasValidTexture(PawnKindDef kind)
+        {
+            try
+            {
+                if (kind.lifeStages == null || kind.lifeStages.Count == 0)
+                    return false;
+
+                var bodyGraphicData = kind.lifeStages[0].bodyGraphicData;
+                if (bodyGraphicData == null || string.IsNullOrEmpty(bodyGraphicData.texPath))
+                    return false;
+
+                // Check if any texture variant exists
+                return ContentFinder<Texture2D>.GetAllInFolder(bodyGraphicData.texPath).Any() ||
+                       ContentFinder<Texture2D>.Get(bodyGraphicData.texPath + "_north", false) != null ||
+                       ContentFinder<Texture2D>.Get(bodyGraphicData.texPath, false) != null;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         public override void DoWindowContents(Rect inRect)

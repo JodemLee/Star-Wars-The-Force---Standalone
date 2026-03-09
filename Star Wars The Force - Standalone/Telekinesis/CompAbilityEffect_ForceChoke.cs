@@ -1,5 +1,6 @@
 ﻿using RimWorld;
 using System.Linq;
+using TheForce_Standalone.Utilities;
 using UnityEngine;
 using Verse;
 
@@ -15,6 +16,11 @@ namespace TheForce_Standalone.Telekinesis
         public override void Apply(LocalTargetInfo target, LocalTargetInfo dest)
         {
             base.Apply(target, dest);
+
+            if (Force_ModSettings.forceUsageHardMode && ForceAIUtility.ShouldUseAILogic(parent.pawn))
+            {
+                target = GetAITarget();
+            }
 
             if (!(target.Thing is Pawn targetPawn) || targetPawn.Dead || targetPawn.Destroyed)
                 return;
@@ -45,6 +51,22 @@ namespace TheForce_Standalone.Telekinesis
                     GenSpawn.Spawn(flyer, targetPawn.Position, parent.pawn.Map);
                 }
             }
+        }
+
+        private LocalTargetInfo GetAITarget()
+        {
+            var caster = parent.pawn;
+            float range = parent.def.verbProperties.range;
+
+            // Choke prioritizes dangerous enemies that can be taken out of combat
+            var target = ForceAIUtility.FindSkilledShooter(caster, range, 12)
+                      ?? ForceAIUtility.FindSkilledMelee(caster, range, 12)
+                      ?? ForceAIUtility.FindEnemyWithValuableEquipment(caster, range, 500)
+                      ?? ForceAIUtility.FindWoundedEnemy(caster, range, 0.7f)
+                      ?? ForceAIUtility.FindEnemyNotInCover(caster, range)
+                      ?? ForceAIUtility.FindNearestEnemy(caster, range);
+
+            return target != null ? new LocalTargetInfo(target) : LocalTargetInfo.Invalid;
         }
 
         public override bool CanApplyOn(LocalTargetInfo target, LocalTargetInfo dest)

@@ -58,7 +58,7 @@ namespace TheForce_Standalone
         public string GetFormattedAlignment()
         {
             return AlignmentType == AlignmentType.Lightside ?
-                "Light Side" : "Dark Side";
+                "Force_AlignmentLight".Translate() : "Force_AlignmentDark".Translate();
         }
 
         public Color GetAlignmentColor()
